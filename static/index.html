@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArvoreIndex — Visualizador EDA2</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #0b1220;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 16px;
+      padding: 16px 24px 24px;
+      flex: 1;
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .section-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin: 4px 0 2px;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    button.primary { background: #0284c7; border-color: #0ea5e9; }
+    button.primary:hover { background: #0369a1; }
+    button.secondary:hover { background: #334155; }
+    button.warn { background: #b45309; border-color: #d97706; }
+    button.warn:hover { background: #92400e; }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .result-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    .canvas-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+    }
+    .mode-tabs button {
+      width: auto;
+      padding: 8px 14px;
+    }
+    .mode-tabs button.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+    svg {
+      width: 100%;
+      height: 500px;
+      background: radial-gradient(circle at center, #162238 0%, #0b1220 100%);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tree-edge {
+      stroke: #475569;
+      stroke-width: 2.2;
+    }
+    .tree-edge.highlight {
+      stroke: var(--success);
+      stroke-width: 4;
+    }
+    .node-circle {
+      fill: #1e293b;
+      stroke: var(--accent);
+      stroke-width: 2.5;
+      cursor: pointer;
+    }
+    .node-circle.path {
+      fill: #14532d;
+      stroke: var(--success);
+      stroke-width: 3.5;
+    }
+    .node-circle.range {
+      fill: #78350f;
+      stroke: var(--warn);
+      stroke-width: 3.5;
+    }
+    .node-text {
+      fill: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .node-fb {
+      fill: #94a3b8;
+      font-size: 10px;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .trie-list {
+      margin: 6px 0 0;
+      padding-left: 16px;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ArvoreIndex — Simulador de Árvores (EDA2)</h1>
+      <p>Compare BST vs AVL em tempo real, visualize rotações e teste autocompletar com Trie.</p>
+    </div>
+    <span class="pill" id="status-pill">Carregando...</span>
+  </header>
+
+  <main class="layout">
+    <section class="card controls">
+      <div class="section-title">1. Busca Comparativa (BST vs AVL)</div>
+      <div class="row-2">
+        <input id="busca-codigo" type="number" placeholder="Código (ex: 125)" value="125" />
+        <button class="primary" onclick="buscarCodigo()">Buscar</button>
+      </div>
+
+      <div class="section-title">2. Busca por Intervalo (Poda)</div>
+      <div class="row-2">
+        <input id="int-min" type="number" value="105" placeholder="Mín" />
+        <input id="int-max" type="number" value="118" placeholder="Máx" />
+      </div>
+      <button class="secondary" onclick="buscarIntervalo()">Filtrar Intervalo na AVL</button>
+
+      <div class="section-title">3. Inserir ou Remover Produto</div>
+      <div class="row-2">
+        <input id="ins-codigo" type="number" placeholder="Código (ex: 130)" value="130" />
+        <input id="ins-preco" type="number" step="0.1" placeholder="Preço" value="9.90" />
+      </div>
+      <div class="row-2">
+        <input id="ins-nome" type="text" placeholder="Nome do produto" value="Detergente Neutro" />
+        <input id="ins-cat" type="text" placeholder="Categoria" value="Limpeza" />
+      </div>
+      <div class="row-2">
+        <button class="primary" onclick="inserirProduto()">Inserir</button>
+        <button class="secondary" onclick="removerProduto()">Remover Código</button>
+      </div>
+
+      <div class="section-title">4. Autocompletar por Nome (Trie)</div>
+      <input id="trie-q" type="text" placeholder="Digite um prefixo (ex: caf, lei)" oninput="autocompletar()" />
+      <div class="result-box" id="trie-box">Digite para buscar na Trie em O(M).</div>
+
+      <div class="section-title">5. Experimento da Vida Real</div>
+      <div class="row-2">
+        <button class="warn" onclick="simularSequencial()">Lote Sequencial</button>
+        <button class="secondary" onclick="resetar()">Resetar Catálogo</button>
+      </div>
+
+      <div class="result-box" id="resultado">
+        Clique em qualquer nó da árvore para inspecionar o produto, ou execute uma operação acima.
+      </div>
+    </section>
+
+    <section class="card canvas-card">
+      <div class="toolbar">
+        <div class="mode-tabs">
+          <button id="tab-avl" class="active" onclick="trocarModo('avl')">Árvore AVL (Balanceada)</button>
+          <button id="tab-bst" onclick="trocarModo('bst')">BST Comum (Sem Balanceamento)</button>
+        </div>
+        <span class="pill" id="altura-pill">Altura AVL: - | Altura BST: -</span>
+      </div>
+
+      <svg id="arvore-svg" viewBox="0 0 920 500" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <div class="legend">
+        <span><span class="dot" style="background:#38bdf8"></span>Nó padrão (FB = Fator de Balanceamento)</span>
+        <span><span class="dot" style="background:#22c55e"></span>Caminho percorrido na busca</span>
+        <span><span class="dot" style="background:#f59e0b"></span>Itens no intervalo pesquisado</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let estado = null;
+    let modo = "avl";
+    let caminhoDestaque = new Set();
+    let arestasDestaque = new Set();
+    let intervaloDestaque = new Set();
+
+    const svg = document.getElementById("arvore-svg");
+    const elResultado = document.getElementById("resultado");
+    const elStatus = document.getElementById("status-pill");
+    const elAltura = document.getElementById("altura-pill");
+    const elTrieBox = document.getElementById("trie-box");
+
+    async function carregarEstado() {
+      const resp = await fetch("/api/estado");
+      estado = await resp.json();
+      atualizarPills();
+      desenharArvore();
+    }
+
+    function atualizarPills() {
+      elStatus.textContent = `${estado.tamanho} produtos | AVL balanceada: ${estado.avl_balanceada ? "Sim" : "Não"}`;
+      elAltura.textContent = `Altura AVL: ${estado.altura_avl} | Altura BST: ${estado.altura_bst}`;
+    }
+
+    function trocarModo(novoModo) {
+      modo = novoModo;
+      document.getElementById("tab-avl").classList.toggle("active", modo === "avl");
+      document.getElementById("tab-bst").classList.toggle("active", modo === "bst");
+      desenharArvore();
+    }
+
+    function calcularPosicoes(raiz) {
+      const nos = [];
+      const arestas = [];
+      let indice = 0;
+      let maxProf = 0;
+
+      function emOrdem(no, prof) {
+        if (!no) return;
+        maxProf = Math.max(maxProf, prof);
+        emOrdem(no.esquerda, prof + 1);
+        no._ordem = indice++;
+        no._prof = prof;
+        nos.push(no);
+        if (no.esquerda) arestas.push([no.codigo, no.esquerda.codigo]);
+        if (no.direita) arestas.push([no.codigo, no.direita.codigo]);
+        emOrdem(no.direita, prof + 1);
+      }
+
+      emOrdem(raiz, 0);
+      const total = Math.max(1, nos.length);
+      const larguraUtil = 840;
+      const margemX = 40;
+      const passoY = maxProf > 0 ? Math.min(80, 400 / maxProf) : 0;
+
+      const mapa = {};
+      for (const no of nos) {
+        no._x = total === 1 ? 460 : margemX + (no._ordem / (total - 1)) * larguraUtil;
+        no._y = 48 + no._prof * passoY;
+        mapa[no.codigo] = no;
+      }
+      return { nos, arestas, mapa };
+    }
+
+    function desenharArvore() {
+      svg.innerHTML = "";
+      if (!estado) return;
+      const raiz = modo === "avl" ? estado.avl : estado.bst;
+      if (!raiz) return;
+
+      const { nos, arestas, mapa } = calcularPosicoes(raiz);
+
+      for (const [u, v] of arestas) {
+        const n1 = mapa[u];
+        const n2 = mapa[v];
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", n1._x);
+        line.setAttribute("y1", n1._y);
+        line.setAttribute("x2", n2._x);
+        line.setAttribute("y2", n2._y);
+        const key = `${u}->${v}`;
+        line.setAttribute("class", arestasDestaque.has(key) ? "tree-edge highlight" : "tree-edge");
+        svg.appendChild(line);
+      }
+
+      for (const no of nos) {
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", no._x);
+        c.setAttribute("cy", no._y);
+        c.setAttribute("r", 19);
+
+        let cls = "node-circle";
+        if (caminhoDestaque.has(no.codigo)) cls += " path";
+        else if (intervaloDestaque.has(no.codigo)) cls += " range";
+        c.setAttribute("class", cls);
+        c.addEventListener("click", () => {
+          const p = no.produto;
+          elResultado.innerHTML = `
+            <strong>[${p.codigo}] ${p.nome}</strong><br>
+            <b>Categoria:</b> ${p.categoria} | <b>Preço:</b> R$ ${p.preco.toFixed(2)}<br>
+            <b>Altura do nó:</b> ${no.altura} | <b>FB:</b> ${no.fator_balanceamento}
+          `;
+        });
+        svg.appendChild(c);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", no._x);
+        txt.setAttribute("y", no._y);
+        txt.setAttribute("class", "node-text");
+        txt.textContent = no.codigo;
+        svg.appendChild(txt);
+
+        const fb = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        fb.setAttribute("x", no._x);
+        fb.setAttribute("y", no._y + 30);
+        fb.setAttribute("class", "node-fb");
+        fb.textContent = `FB:${no.fator_balanceamento >= 0 ? "+" : ""}${no.fator_balanceamento}`;
+        svg.appendChild(fb);
+      }
+    }
+
+    function marcarCaminho(caminho) {
+      caminhoDestaque = new Set(caminho);
+      arestasDestaque = new Set();
+      intervaloDestaque = new Set();
+      for (let i = 0; i < caminho.length - 1; i++) {
+        arestasDestaque.add(`${caminho[i]}->${caminho[i + 1]}`);
+      }
+    }
+
+    async function buscarCodigo() {
+      const codigo = Number(document.getElementById("busca-codigo").value);
+      const resp = await fetch("/api/buscar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigo }),
+      });
+      const res = await resp.json();
+      const caminhoAtual = modo === "avl" ? res.avl.caminho : res.bst.caminho;
+      marcarCaminho(caminhoAtual);
+      desenharArvore();
+
+      if (!res.encontrado) {
+        elResultado.innerHTML =
+          `Código <strong>${codigo}</strong> não encontrado.<br>` +
+          `<b>Comparações AVL:</b> ${res.avl.comparacoes} | <b>BST:</b> ${res.bst.comparacoes}`;
+        return;
+      }
+      elResultado.innerHTML = `
+        <strong>[${res.produto.codigo}] ${res.produto.nome}</strong> (R$ ${res.produto.preco.toFixed(2)})<br>
+        <b>AVL:</b> ${res.avl.comparacoes} comparações (${res.avl.caminho.join(" → ")})<br>
+        <b>BST:</b> ${res.bst.comparacoes} comparações (${res.bst.caminho.join(" → ")})
+      `;
+    }
+
+    async function buscarIntervalo() {
+      const minimo = Number(document.getElementById("int-min").value);
+      const maximo = Number(document.getElementById("int-max").value);
+      const resp = await fetch("/api/intervalo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ minimo, maximo }),
+      });
+      const res = await resp.json();
+      caminhoDestaque.clear();
+      arestasDestaque.clear();
+      intervaloDestaque = new Set(res.codigos);
+      desenharArvore();
+      elResultado.innerHTML =
+        `<strong>Intervalo [${Math.min(minimo, maximo)}..${Math.max(minimo, maximo)}]</strong>: ` +
+        `${res.resultados.length} produto(s) — códigos: ${res.codigos.join(", ") || "nenhum"}`;
+    }
+
+    async function inserirProduto() {
+      const payload = {
+        codigo: Number(document.getElementById("ins-codigo").value),
+        nome: document.getElementById("ins-nome").value,
+        categoria: document.getElementById("ins-cat").value,
+        preco: Number(document.getElementById("ins-preco").value),
+      };
+      const resp = await fetch("/api/inserir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const res = await resp.json();
+      if (!resp.ok) {
+        elResultado.textContent = `Erro: ${res.erro}`;
+        return;
+      }
+      estado = res.estado;
+      caminhoDestaque.clear();
+      arestasDestaque.clear();
+      intervaloDestaque.clear();
+      atualizarPills();
+      desenharArvore();
+      const rots = res.rotacoes_avl.length ? res.rotacoes_avl.join("<br>") : "Nenhuma rotação necessária.";
+      elResultado.innerHTML = `<strong>Produto [${payload.codigo}] inserido!</strong><br><b>AVL:</b> ${rots}`;
+    }
+
+    async function removerProduto() {
+      const codigo = Number(document.getElementById("ins-codigo").value);
+      const resp = await fetch("/api/remover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigo }),
+      });
+      const res = await resp.json();
+      estado = res.estado;
+      caminhoDestaque.clear();
+      arestasDestaque.clear();
+      intervaloDestaque.clear();
+      atualizarPills();
+      desenharArvore();
+      elResultado.innerHTML = res.ok
+        ? `<strong>Produto [${codigo}] removido!</strong><br><b>Rotações AVL:</b> ${res.rotacoes_avl.join(", ") || "nenhuma"}`
+        : `Código ${codigo} não encontrado.`;
+    }
+
+    async function autocompletar() {
+      const q = document.getElementById("trie-q").value.trim();
+      if (!q) {
+        elTrieBox.textContent = "Digite para buscar na Trie em O(M).";
+        return;
+      }
+      const resp = await fetch(`/api/autocompletar?q=${encodeURIComponent(q)}`);
+      const res = await resp.json();
+      if (!res.resultados.length) {
+        elTrieBox.textContent = `Nenhum produto começa com "${q}".`;
+        return;
+      }
+      elTrieBox.innerHTML =
+        `<strong>${res.resultados.length} sugestão(ões):</strong><ul class="trie-list">` +
+        res.resultados.map((p) => `<li>[${p.codigo}] ${p.nome} — R$ ${p.preco.toFixed(2)}</li>`).join("") +
+        `</ul>`;
+    }
+
+    async function simularSequencial() {
+      const resp = await fetch("/api/simular-sequencial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quantidade: 10 }),
+      });
+      const res = await resp.json();
+      estado = res.estado;
+      caminhoDestaque.clear();
+      arestasDestaque.clear();
+      intervaloDestaque.clear();
+      atualizarPills();
+      desenharArvore();
+      elResultado.innerHTML = `
+        <strong>Inserção sequencial (101..110) concluída!</strong><br>
+        Altura <b>AVL: ${estado.altura_avl}</b> (${res.total_rotacoes_avl} rotações) vs
+        <b>BST: ${estado.altura_bst}</b>.<br>
+        Alterne entre as abas acima para ver a BST degenerada!
+      `;
+    }
+
+    async function resetar() {
+      const resp = await fetch("/api/resetar", { method: "POST" });
+      const res = await resp.json();
+      estado = res.estado;
+      caminhoDestaque.clear();
+      arestasDestaque.clear();
+      intervaloDestaque.clear();
+      atualizarPills();
+      desenharArvore();
+      elResultado.textContent = "Catálogo inicial restaurado.";
+    }
+
+    carregarEstado();
+  </script>
+</body>
+</html>
